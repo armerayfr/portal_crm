@@ -1,0 +1,389 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+<!--        Sale portal inherited for Editable fields-->
+        <template id="sale_order_portal_content_editiability" name="Sale Order Portal Content Editaiability" inherit_id="sale.sale_order_portal_content">
+            <xpath expr="//div[@id='intro_row']" position="replace">
+                <div class="row" id="intro_row">
+                    <h2 class="my-0 col-6 col-lg flex-grow-1 mb-1 mb-lg-0">
+                        <t t-out="sale_order.type_name"/> -
+                        <em t-out="sale_order.name"/>
+                    </h2>
+                    <div class="col-6" style="text-align: end;">
+                        <t >
+                            <button t-if="sale_order.state not in ['sale','cancel']"
+                                class="btn btn-primary"
+                                data-bs-toggle="modal"
+                                data-bs-target="#SendByEmailModel">
+                                Send By Email
+                            </button>
+                        </t>
+
+                    </div>
+                </div>
+            </xpath>
+            <xpath expr="//t[@t-foreach='lines_to_report']" position="before">
+                <t t-set="line_seq" t-value="1"/>
+                <form t-att-data-token="sale_order.access_token" id="update_rfq_lines_form" action="/update/so/line/portal" method="post" role="form" enctype="multipart/form-data">
+                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                </form>
+            </xpath>
+            <xpath expr="//section[@id='details']" position="after">
+                <head>
+                    <script src="/portal_crm_to_quotation/static/src/js/jquery.min.js"></script>
+                </head>
+                <div class="table-responsive">
+                    <table t-att-data-order-id="sale_order.id" t-att-data-token="sale_order.access_token">
+                        <tbody>
+                            <t t-set="add_line_id" t-value="1"/>
+                                <tr t-if="not sale_order.state in ['sale', 'cancel']" id="add_a_line_tr">
+                                    <td>
+                                        <t >
+                                              <button role="button"
+                                               class="btn btn-primary" onclick="AddaLine()">
+                                               Add a Line
+                                              </button>
+                                        </t>
+
+                                    </td>
+                                    <td></td>
+                                    <td></td>
+                                    <td></td>
+                                    <td>
+                                        <t >
+                                            <button form="update_rfq_lines_form" role="button" type="submit"
+                                               class="btn btn-primary">
+                                                Update
+                                           </button>
+                                        </t>
+                                    </td>
+                                </tr>
+                            <form id="add_rfq_line" action="/add/so/line/portal" method="post" role="form" enctype="multipart/form-data">
+                                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                                <input type="hidden" id="sale_order_id" class="form-control" name="sale_order_id" t-att-value="sale_order.id"/>
+                                <tr class='add_product_line_id' id="add_product_line_id" style="display:none;  margin-top: 100px;">
+                                    <td style="width: 250px;">
+                                        <span>Product</span>
+                                        <span>
+                                            <t t-set="get_products" t-value="sale_order.get_products_for_portal()"/>
+                                            <select class="form-select s_website_form_input add_product_onchange" t-att-name="'add_product'" required="1" t-att-id="'add_product'">
+                                                <t t-foreach="get_products" t-as="record">
+                                                    <option t-esc="record.display_name" t-att-value="record.id" />
+                                                </t>
+                                            </select>
+                                        </span>
+                                    </td>
+                                    <td class="text-center" style="width: 180px;">
+                                        <span>Quantity</span>
+                                        <input class="form-control" type="number" id="add_qty" name="add_qty" value="0" min="0"/>
+                                    </td>
+                                    <td class="text-center" style="width: 180px;">
+                                        <span>Price</span>
+                                        <input class="form-control" step="any" type="number" id="add_price" name="add_price" value="0" min="0"/>
+                                    </td>
+                                    <t t-set="taxes" t-value="sale_order.get_taxes_for_portal()"/>
+                                    <link rel="stylesheet" href="/portal_crm_to_quotation/static/src/js/choices.min.css"/>
+                                    <script src="/portal_crm_to_quotation/static/src/js/choices.min.js"></script>
+                                    <td class="text-center">
+                                        <span>Taxes</span>
+                                        <div class="row d-flex justify-content-center mt-100" style="width:170px;">
+                                            <select style="width:170px;" form="add_rfq_line" id="choices-multiple-remove-button" name="tax_ids" placeholder="Select Taxes" multiple="multiple">
+                                                <t t-foreach="taxes" t-as="tax">
+                                                    <option t-att-value="tax.id">
+                                                        <t t-esc="tax.name"/>
+                                                    </option>
+                                                </t>
+                                            </select>
+                                        </div>
+                                    </td>
+                                </tr>
+                            <tr id="add_a_line_tr_update" style="display:none;">
+                                    <td>
+                                        <t >
+                                           <button role="button" type="submit"
+                                               class="btn btn-primary">
+                                                Add
+                                           </button>
+                                        </t>
+                                    </td>
+                                    <td></td>
+                                    <td></td>
+                                    <td></td>
+                                    <td></td>
+                                </tr>
+                            </form>
+                        </tbody>
+                    </table>
+                </div>
+
+
+                <script>
+
+                    $(document).ready(function(){
+
+                        var Editable = document.getElementsByClassName("editable");
+                        for(var i=0; i&lt; Editable.length; i++){ Editable[i].style.display = "none"; console.log('what'); }
+
+                         var multipleCancelButton = new Choices('#choices-multiple-remove-button', {
+                            removeItemButton: true,
+                            maxItemCount:5,
+                            searchResultLimit:5,
+                            renderChoiceLimit:5
+                          });
+
+                     });
+
+                    <!-- this function is used to display editable items when we click on edit button-->
+                    function editDocument() {
+                                var noEditable = document.getElementsByClassName("non-editable");
+                                for(var i=0; i&lt; noEditable.length; i++){ noEditable[i].style.display = "none"; }
+
+                                var Editable = document.getElementsByClassName("editable");
+                                for(var i=0; i&lt; Editable.length; i++){ Editable[i].style.display = "block"; }
+                    }
+                  <!-- some javascript functions add for called above-->
+                  function AddaLine() {
+                                var addlinetr = document.getElementById("add_product_line_id");
+                                var addlinetrbutton = document.getElementById("add_a_line_tr");
+                                var addlinetrbuttonUpdate = document.getElementById("add_a_line_tr_update");
+                                addlinetr.style.display = "block";
+                                addlinetrbuttonUpdate.style.display = "block";
+                                addlinetrbutton.style.display = "none";
+
+                            }
+                    function OnChangeAmount() {
+                                var add_price_unit =  parseInt(document.getElementById('add_price_unit').value);
+                                var add_price_qty =  parseInt(document.getElementById('add_qty').value);
+                                var total = add_price_qty*add_price_unit;
+                                document.getElementById('add_ammount_id').innerText = total;
+                            }
+
+                    function OnChangeQty() {
+                                    var add_qty =  parseInt(document.getElementById('add_qty').value);
+                                    var add_price_unit =  parseInt(document.getElementById('add_price_unit').value);
+                                    var total = add_qty*add_price_unit;
+                                    document.getElementById('add_ammount_id').innerText = total;
+                                }
+              </script>
+
+
+
+                <div class="modal fade" id="SendByEmailModel" tabindex="-1" role="dialog" aria-labelledby="Send By Email" aria-hidden="true">
+                        <div class="modal-dialog modal-dialog-centered" role="document">
+                            <div class="modal-content">
+                                <t t-set="email_composed" t-value="sale_order.action_portal_quotation_send()"/>
+                                <div class="modal-header">
+                                    <h5 class="modal-title" id="exampleModalLongTitle">Send By Email</h5>
+                                    <button type="button" class="close" data-bs-dismiss="modal" aria-label="Close">
+                                        <span aria-hidden="true">&amp;times</span>
+                                    </button>
+                                </div>
+                                <div class="modal-body table_wrapper o_send_by_email" style="padding: 1.5rem;">
+                                    <form action="/quotation/send/by/email" method="post" role="form" enctype="multipart/form-data">
+                                        <div class="mb-2">
+                                            <strong>Recipients:</strong>
+                                            <t t-set="recipients" t-value="sale_order.get_recipients()"/>
+                                            <select width="10px;" id="choices-multiple-remove-button" name="recipients_ids" placeholder="Select recipients" multiple="multiple">
+                                                <t t-foreach="recipients" t-as="cus">
+                                                    <option t-att-value="cus.id" t-att-selected="cus.id in sale_order.message_partner_ids.ids">
+                                                        <t t-esc="cus.name"/>
+                                                    </option>
+                                                </t>
+                                            </select>
+                                        </div>
+                                        <div class="mb-2">
+                                            <strong>Subject:</strong>
+                                            <input type="text" class="form-control" id="'subject" name="subject" t-att-value="email_composed.subject"/>
+                                        </div>
+
+                                        <div class="mb-2 request_text_editor" style="display:none;">
+                                            <div id="request-body-text-editor">
+                                                <div class="editor-control">
+                                                    <button class="btn btn-success btn-save">Save</button>
+                                                    <button class="btn btn-danger btn-cancel pull-right">Cancel</button>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div class="mb-2">
+                                            <textarea rows="6" cols="50" id="request-body-text-editor-box" name="request_body_text_editor_box"><t t-esc="email_composed.body"/></textarea>
+                                        </div>
+
+
+                                        <div class="mb-2">
+                                            <t t-if="email_composed.attachment_ids" t-set="att" t-value="email_composed.attachment_ids[0].datas"/>
+                                            <strong>Attachments:</strong>
+                                            <input class="o_send_by_email_file_input" name="attachments" multiple="1" type="file"/>
+                                        </div>
+
+                                        <div class="mb-2" style="margin: 12px 0 0 0;">
+                                          <b>Uploaded files:</b>
+                                          <ul id="list"></ul>
+                                        </div>
+
+                                        <div class="mb-2">
+                                            <strong>Template ID:</strong>
+                                            <span t-esc="email_composed.template_id.name"/>
+                                        </div>
+
+
+                                        <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                                        <input type="hidden" id="portal_user_id" class="form-control" name="portal_user_id" t-att-value="request.env.user.id"/>
+                                        <input type="hidden" id="sale_order_id" class="form-control" name="sale_order_id" t-att-value="sale_order.id"/>
+                                        <input type="hidden" id="email_composed_id" class="form-control" name="email_composed_id" t-att-value="email_composed.id"/>
+
+
+
+                                        <footer class="modal-footer">
+                                            <button type="submit" class="btn btn-primary">Send By Email</button>
+                                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Discard</button>
+                                        </footer>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+            </xpath>
+
+            <xpath expr="//section[@id='details']" position="before">
+                <t >
+                    <button t-if="sale_order.state not in ['sale','cancel']" onclick="editDocument()" class="non-editable">Edit</button>
+                </t>
+            </xpath>
+
+            <xpath expr="//t[@t-foreach='lines_to_report']/tr[1]/t[1]/td[1]//span" position="attributes">
+                <attribute name="class">non-editable</attribute>
+            </xpath>
+            <xpath expr="//th[@id='product_name_header']" position="attributes">
+                <attribute name="width">25%</attribute>
+            </xpath>
+            <xpath expr="//t[@t-foreach='lines_to_report']/tr[1]/t[1]/td[1]" position="inside">
+                <span class="editable">
+                    <t t-set="get_products" t-value="sale_order.get_products_for_portal()"/>
+                    <select form="update_rfq_lines_form" class="form-select s_website_form_input" t-att-id="'rfq_quantity'+str(line.id)" t-att-name="'rfq_product'+str(line.id)" required="1">
+                        <t t-foreach="get_products" t-as="record">
+                            <option t-esc="record.display_name" t-att-value="record.id" t-att-selected="record.id == line.product_id.id"/>
+                        </t>
+                    </select>
+                </span>
+            </xpath>
+
+            <xpath expr="//t[@t-foreach='lines_to_report']/tr[1]/t[1]/td[@id='quote_qty_td']" position="attributes">
+                <attribute name="class">text-end non-editable</attribute>
+            </xpath>
+            <xpath expr="//t[@t-foreach='lines_to_report']/tr[1]/t[1]/td[@id='quote_qty_td']" position="before">
+                <td class="text-end editable">
+                    <t t-if="not sale_order.state in ['sale', 'cancel']">
+                        <input class="form-select s_website_form_input" form="update_rfq_lines_form" type="number" t-att-id="'rfq_quantity'+str(line.id)" t-att-name="'rfq_quantity'+str(line.id)" t-att-value="line.product_uom_qty"/>
+                        <input type="hidden" form="update_rfq_lines_form" t-att-id="'rfq_line_id'+str(line.id)" class="form-control" t-att-name="line_seq" t-att-value="line.id"/>
+                        <t t-set="line_seq" t-value="line_seq+1"/>
+                    </t>
+                </td>
+            </xpath>
+            <xpath expr="//t[@t-foreach='lines_to_report']/tr[1]/t[1]//td[3]//div[1]" position="attributes">
+                <attribute name="t-att-class">(line.discount and 'text-danger' or '') + ' text-end' + ' non-editable'</attribute>
+            </xpath>
+
+            <xpath expr="//t[@t-foreach='lines_to_report']/tr[1]/t[1]//td[4]" position="inside">
+                <t t-if="not sale_order.state in ['sale', 'cancel']">
+                    <input class="form-select s_website_form_input editable" form="update_rfq_lines_form" type="number" t-att-id="'rfq_price_unit'+str(line.id)" t-att-name="'rfq_price_unit'+str(line.id)" t-att-value="line.price_unit"/>
+                </t>
+            </xpath>
+
+            <xpath expr="//t[@t-foreach='lines_to_report']/tr[1]/t[1]/td[@id='taxes']//span" position="attributes">
+                <attribute name="class">non-editable</attribute>
+            </xpath>
+            <xpath expr="//t[@t-foreach='lines_to_report']/tr[1]/t[1]/td[@id='taxes']" position="inside">
+                <t t-set="taxes" t-value="sale_order.get_taxes_for_portal()"/>
+                <span class="editable">
+
+                    <select form="update_rfq_lines_form" width="10px;" id="choices-multiple-remove-button" t-att-name="'rfq_tax_ids'+str(line.id)" placeholder="Select Taxes" multiple="multiple">
+                        <t t-foreach="taxes" t-as="tax">
+                            <option t-att-value="tax.id" t-att-selected="tax.id in line.tax_id.ids">
+                                <t t-esc="tax.name"/>
+                            </option>
+                        </t>
+                    </select>
+                </span>
+            </xpath>
+        </template>
+
+
+        <template id="sale_order_portal_template_crm" name="Sales Portal Inherit" inherit_id="sale.sale_order_portal_template">
+            <xpath expr="//div[@id='sale_order_sidebar_button']" position="replace">
+                <t >
+                    <div class="d-flex flex-column gap-2" id="sale_order_sidebar_button">
+                        <div class="o_download_pdf d-flex gap-1 flex-lg-column flex-xl-row">
+                            <div class="flex-grow-1">
+                                <a class="btn btn-secondary o_print_btn o_portal_invoice_print d-block" t-att-href="sale_order.get_portal_url(report_type='pdf')" id="print_invoice_report" title="View Details" target="_blank"><i class="fa fa-print"/> View Details</a>
+                            </div>
+                        </div>
+                    </div>
+                </t>
+                <t t-else="">
+                    <div class="d-flex flex-column gap-2" id="sale_order_sidebar_button">
+                        <a t-if="sale_order._has_to_be_signed()" role="button" class="btn btn-primary d-block" data-bs-toggle="modal" data-bs-target="#modalaccept" href="#">
+                            <i class="fa fa-check"/><t t-if="sale_order._has_to_be_paid()"> Sign &amp; Pay</t><t t-else=""> Accept &amp; Sign</t>
+                        </a>
+                        <a t-elif="sale_order._has_to_be_paid()" role="button" id="o_sale_portal_paynow" data-bs-toggle="modal" data-bs-target="#modalaccept" href="#" t-att-class="'d-block %s' % ('btn btn-light' if sale_order.transaction_ids else 'btn btn-primary')" >
+                            <i class="fa fa-check"/> <t t-if="not sale_order.signature">Accept &amp; Pay</t><t t-else="">Pay Now</t>
+                        </a>
+                        <div class="o_download_pdf d-flex gap-1 flex-lg-column flex-xl-row">
+                            <div class="flex-grow-1">
+                                <a class="btn btn-secondary o_print_btn o_portal_invoice_print d-block" t-att-href="sale_order.get_portal_url(report_type='pdf')" id="print_invoice_report" title="View Details" target="_blank"><i class="fa fa-print"/> View Details</a>
+                            </div>
+                        </div>
+                    </div>
+                </t>
+            </xpath>
+
+            <xpath expr="//div[@t-if='sale_order._has_to_be_signed() or sale_order._has_to_be_paid()']" position="replace">
+                <t t-if="not env.user.is_portal_employee">
+                   <div t-if="sale_order._has_to_be_signed() or sale_order._has_to_be_paid()" class="d-flex justify-content-center gap-1 d-print-none">
+                        <t t-if="sale_order._has_to_be_signed()">
+                            <div class="col-sm-auto mt8">
+                                <a role="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalaccept" href="#"><i class="fa fa-check"/><t t-if="sale_order._has_to_be_paid()"> Sign &amp; Pay</t><t t-else=""> Accept &amp; Sign</t></a>
+                            </div>
+                            <div class="col-sm-auto mt8">
+                                <a role="button" class="btn btn-secondary" href="#discussion"><i class="fa fa-comment"/> Feedback</a>
+                            </div>
+                            <div class="col-sm-auto mt8">
+                                <a role="button" class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#modaldecline" href="#"> <i class="fa fa-times"/> Reject</a>
+                            </div>
+                        </t>
+                        <div t-elif="sale_order._has_to_be_paid()" class="col-sm-auto mt8">
+                            <a role="button" data-bs-toggle="modal" data-bs-target="#modalaccept" href="#" t-att-class="'%s' % ('btn btn-light' if sale_order.transaction_ids else 'btn btn-primary')">
+                                <i class="fa fa-check"/> <t t-if="not sale_order.signature">Accept &amp; Pay</t><t t-else="">Pay Now</t>
+                            </a>
+                        </div>
+                   </div>
+                </t>
+
+            </xpath>
+        </template>
+
+
+
+
+
+
+        <template id="action_call_validation_page">
+            <t t-name="website.validation">
+                <t t-call="website.layout">
+                    <div id="wrap" class="oe_structure oe_empty"><section class="s_text_image pt32 pb32 o_colored_level" data-snippet="s_image_text" data-name="Image - Text" style="background-image: none;">
+                    <div class="container">
+                        <div class="row align-items-center">
+
+                            <div class="col-lg-6 pt16 pb16 o_colored_level">
+                                <h2>Failed to add a line!</h2><p><a t-att-href="sale_order.get_portal_url()" class="btn btn-primary mb-2" data-bs-original-title="" title="">Return Back</a></p>
+                            </div>
+                        </div>
+                    </div>
+                </section></div>
+                </t>
+            </t>
+        </template>
+
+    </data>
+</odoo>

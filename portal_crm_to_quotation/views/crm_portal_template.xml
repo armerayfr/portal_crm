@@ -1,0 +1,876 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+
+    <template id="portal_my_home_crm" name="Show Leads" customize_show="True" inherit_id="portal.portal_my_home" priority="20">
+        <xpath expr="//div[hasclass('o_portal_docs')]" position="before">
+            <t t-set="portal_client_category_enable" t-value="True"/>
+        </xpath>
+        <div id="portal_client_category" position="inside">
+            <t t-call="portal.portal_docs_entry" >
+                <t t-set="icon" t-value="'/sale/static/src/img/bag.svg'"/>
+                <t t-set="title">CRM Leads</t>
+                <t t-set="url" t-value="'/my/crm/lead'"/>
+                <t t-set="text">Follow, view or edit your leads</t>
+                <t t-set="placeholder_count" t-value="'crm_lead_count'"/>
+            </t>
+        </div>
+    </template>
+
+    <template id="portal_my_home_menu_crm" name="Portal layout : CRM menu entries"
+              inherit_id="portal.portal_breadcrumbs" priority="20">
+        <xpath expr="//ol[hasclass('o_portal_submenu')]" position="inside">
+
+            <li t-attf-class="breadcrumb-item #{'active ' if not leads else ''}" >
+                <a t-if="leads" t-attf-href="/my/crm/lead?{{ keep_query() }}">Leads</a>
+                <t t-else="">Opportunities</t>
+            </li>
+        </xpath>
+    </template>
+
+    <template id="portal_my_crm_lead" name="My Leads">
+        <t t-call="portal.portal_layout" >
+            <t t-set="breadcrumbs_searchbar" t-value="True"/>
+                    <button type="button" class="btn btn-primary mb-2" data-bs-toggle="modal" data-bs-target="#newDocumentModal">
+                        <i class="fa fa-arrow-up pr-2"></i> CREATE LEAD <i class="pl-2 fa fa-angle-down"></i>
+                    </button>
+            <div class="modal fade" id="newDocumentModal" tabindex="-1" role="dialog" aria-labelledby="New Folder Upload" aria-hidden="true">
+                        <div class="modal-dialog modal-dialog-centered" role="document">
+                            <div class="modal-content">
+                                <div class="modal-header">
+                                    <h5 class="modal-title" id="exampleModalLongTitle">Create a Lead</h5>
+                                    <button type="button" class="close" data-bs-dismiss="modal" aria-label="Close">
+                                        <span aria-hidden="true">&amp;times</span>
+                                    </button>
+                                </div>
+                                <div class="modal-body table_wrapper" style="padding: 1.5rem;">
+                                    <form action="/crm/create/lead" method="post" role="form" enctype="multipart/form-data">
+                                        <div class="mb-2" name="contact_organization">
+                                            <strong>Organization / Contact:</strong>
+                                            <select id="partner_id" name="partner_id" class="form-select editable">
+                                                <option value="">Customer...</option>
+                                                <t t-foreach="customers" t-as="c">
+                                                    <option t-att-value="c.id">
+                                                        <t t-esc="c.name" />
+                                                    </option>
+                                                </t>
+                                            </select>
+                                        </div>
+                                        <div class="mb-2">
+                                            <strong>New Customer</strong>
+                                            <input type="checkbox" id="new_customer_check" name="new_customer_check" onclick="NewCustomer(this)"/>
+                                            <input style="display:none;" placeholder="Customer name..." type="text" id="new_customer" class="form-control new_cus" name="new_customer"/>
+                                        </div>
+                                        <div class="mb-2">
+                                            <strong>Lead / Opportunity:</strong>
+                                            <input placeholder="e.g. Product Pricing" type="text" id="opportunity" class="form-control" name="opportunity" required="1"/>
+                                        </div>
+                                        <div class="mb-2">
+                                            <strong>Email:</strong>
+                                            <input placeholder="e.g. email@address.com" type="text" id="email" class="form-control" name="email"/>
+                                        </div>
+                                        <div class="mb-2">
+                                            <strong>phone:</strong>
+                                            <input placeholder="e.g. 0123456789" type="text" id="phone" class="form-control" name="phone"/>
+                                        </div>
+                                        <div class="mb-2">
+                                            <strong>Expected Revenue:</strong>
+                                            <input class="form-control" min="0" step="any" type="number" id="expected_revenue" name="expected_revenue"/>
+                                        </div>
+
+
+                                        <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                                        <input type="hidden" id="portal_user_id" class="form-control" name="portal_user_id" t-att-value="request.env.user.id"/>
+
+
+
+                                        <footer class="modal-footer">
+                                            <button type="submit" class="btn btn-primary">Create Lead</button>
+                                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Discard</button>
+                                        </footer>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+            <t t-if="leads">
+                <t t-call="portal.portal_table">
+                <thead>
+                    <tr class="active">
+                        <th>Lead</th>
+                        <th>Contact Name</th>
+                        <th class="text-start">Email</th>
+                        <th class="text-start">Sales Person</th>
+                        <th class="text-start">Activities</th>
+                        <th class="text-end">Expected Revenue</th>
+                        <th class="text-end">Stage</th>
+
+                    </tr>
+                </thead>
+                <t t-foreach="leads" t-as="lead">
+                    <tr>
+                        <td>
+                            <a t-attf-href="/my/crm/lead/#{lead.id}?{{ keep_query() }}">
+                                <t t-out="lead.name"/>
+                            </a>
+                        </td>
+                        <td class="text-left">
+                            <span t-field="lead.contact_name"/>
+                        </td>
+                        <td class="text-start">
+                            <span t-field="lead.email_from"/>
+                        </td>
+                        <td class="text-start">
+                            <span t-field="lead.user_id.name"/>
+                        </td>
+                        <td class="text-start" style="white-space: collapse;overflow: auto;">
+                            <t t-foreach="lead.activity_ids" t-as="value">
+                            <span class="badge rounded-pill text-bg-secondary"
+                                  t-attf-style="#{'background: #38aa44 !important;font-size: inherit;' if value.date_deadline &gt; datetime.date.today() else 'background: #aa3838 !important;font-size: inherit;'}"
+                                  >
+                                <t t-esc="str(value.date_deadline.day)+'-'+str(value.date_deadline.month)+'-'+str(value.date_deadline.year) + ' || ' + value.activity_type_id.name + ' -->' + ' ' +value.user_id.name"/>
+                                <span style="background: chartreuse;">
+                                    <a t-attf-href="/my/crm/lead/activity/done/#{value.id}?{{ keep_query() }}">
+                                      <i class="fa fa-check-circle-o pr-2" aria-hidden="true"></i>
+                                    </a>
+
+                                </span>
+
+                            </span>
+
+                            </t>
+                        </td>
+
+                        <td class="text-end">
+                            <span t-field="lead.expected_revenue"/>
+                        </td>
+                        <td class="text-end">
+                            <span t-field="lead.stage_id.name"/>
+                        </td>
+                    </tr>
+                </t>
+            </t>
+            </t>
+            <div t-else="" class="alert alert-warning" role="alert">
+                There are currently no Leads for your account.
+            </div>
+        </t>
+        <script>
+
+            function NewCustomer(value) {
+                var link_existing_customer = document.getElementsByName('new_customer')
+                var checkboxes = document.getElementsByName('new_customer_check')
+
+
+                if (value.checked) {
+                    document.getElementsByName('new_customer')[0].style.display = "block";
+                    document.getElementsByName('contact_organization')[0].style.display = "none";
+                }
+                if (!value.checked) {
+                    document.getElementsByName('new_customer')[0].style.display = "none";
+                    document.getElementsByName('contact_organization')[0].style.display = "block";
+                }
+            }
+
+
+
+                  function ValueCSVSetter(lead,checked) {
+                                var checkbox =  parseInt(document.getElementsByName("check_box_csv"));
+                                var setval = document.getElementById("lineval");
+                                  if (checked) {
+                                    setval.value += [lead+',']
+
+                                  } else {
+                                    setval.value = setval.value.replace(lead+',', '');
+                                    setval.value = setval.value.replace(' ', '');
+                                  }
+                            }
+                  function SelectAll(lead) {
+                                var checkbox =  parseInt(document.getElementsByName("check_box_csv"));
+                                var setval = document.getElementById("lineval");
+                                var replace1 = lead.replace('[', '')
+                                setval.value = replace1.replace(']', ',')
+                                var check = document.getElementsByName("check_box_csv");
+                                console.log('checkbox',check);
+                                for (var i = 0; check.length > i; i++) {
+                                check[i].checked = true;
+                                }
+
+                            }
+                  function RequiredCheck() {
+                                var checkbox =  parseInt(document.getElementsByName("check_box_csv"));
+                                var setval = document.getElementById("lineval");
+                                if (setval.value == "") {
+                                        alert("You have to select atleast one record!");
+                                        return false;
+                                    }
+                                else if (setval.value == " ") {
+                                        alert("You have to select atleast one record!");
+                                        return false;
+                                    }
+                                else
+                                    {
+                                    return true;
+                                    }
+
+                            }
+              </script>
+    </template>
+
+
+
+
+
+    <template id="lead_portal_template" name="Lead Form Portal Template" inherit_id="portal.portal_sidebar"
+              primary="True">
+        <xpath expr="//div[hasclass('o_portal_sidebar')]" position="inside">
+            <t t-set="lead" t-value="lead"/>
+            <div class="row o_portal_sale_sidebar">
+                <!-- Sidebar -->
+                <t t-call="portal.portal_record_sidebar">
+                    <t t-set="classes" t-value="'col-lg-auto d-print-none'"/>
+
+                    <t t-set="title">
+
+                    </t>
+                    <t t-set="entries">
+                        <ul class="list-group list-group-flush flex-wrap flex-row flex-lg-column">
+                            <li t-if="lead.user_id" class="list-group-item flex-grow-1">
+                                <div class="small mb-1">
+                                    <strong class="text-muted">Responsible</strong>
+                                </div>
+                                <div class="row flex-nowrap">
+
+                                    <div class="col ps-0" style="min-width: 150px">
+                                        <span t-field="lead.user_id"
+                                              t-options='{"widget": "contact", "fields": ["name", "phone"], "no_marker": True}'/>
+                                    </div>
+                                </div>
+                            </li>
+                        </ul>
+                    </t>
+                </t>
+
+                <!-- Page content -->
+                <div id="leads_content" class="col-12 col-lg justify-content-end">
+                    <!-- main content -->
+                    <div t-attf-class="card #{'pb-5' if report_type == 'html' else ''}" id="portal_leads_content">
+                        <div t-call="portal_crm_to_quotation.crm_leads_portal_content"/>
+                    </div>
+
+
+                    <!-- chatter -->
+                    <hr/>
+                    <div id="crm_leads_communication">
+                        <div class="row">
+                            <div col="8">
+                               <h3>Communication history</h3>
+                            </div>
+                            <div col="4" style="text-align: end;">
+                                <button
+                                    class="btn btn-primary"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#LogNote">
+                                Log Note
+                                </button>
+                                <button
+                                    class="btn btn-primary"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#ScheduleActivity">
+                                Schedule Activity
+                                </button>
+                            </div>
+                        </div>
+                        <t t-call="portal.message_thread">
+                            <t t-set="object" t-value="lead"/>
+                            <t t-set="token" t-value="lead.access_token"/>
+                        </t>
+                        <div class="modal fade" id="ScheduleActivity" tabindex="-1" role="dialog" aria-labelledby="Schedule Activity" aria-hidden="true">
+                            <div class="modal-dialog modal-dialog-centered" role="document">
+                                <div class="modal-content">
+                                    <div class="modal-header">
+                                        <h5 class="modal-title" id="exampleModalLongTitle">Schedule Activity</h5>
+                                        <button type="button" class="close" data-bs-dismiss="modal" aria-label="Close">
+                                            <span aria-hidden="true">&amp;times</span>
+                                        </button>
+                                    </div>
+                                    <div class="modal-body table_wrapper o_send_by_email" style="padding: 1.5rem;">
+                                        <form action="/crm/schedule/activity" method="post" role="form" enctype="multipart/form-data">
+                                            <div class="mb-2">
+                                                <strong>Activity Type:</strong>
+                                                <select required="1" class="form-control" width="10px;" id="activity_type_id" name="activity_type_id" placeholder="Select Type">
+                                                    <t t-foreach="activity_type_ids" t-as="cus">
+                                                        <option t-att-value="cus.id">
+                                                            <t t-esc="cus.name"/>
+                                                        </option>
+                                                    </t>
+                                                </select>
+                                            </div>
+                                            <div class="mb-2">
+                                                <strong>Assign To:</strong>
+                                                <select required="1" class="form-control" width="10px;" id="assign_to" name="assign_to" placeholder="Select User">
+                                                    <t t-foreach="users" t-as="cus">
+                                                        <option t-att-value="cus.id">
+                                                            <t t-esc="cus.name"/>
+                                                        </option>
+                                                    </t>
+                                                </select>
+                                            </div>
+                                            <div class="mb-2">
+                                                <strong>Due Date:</strong>
+                                                <input required="1" type="text" data-widget="datetime-picker" data-widget-type="date" id="due_date" name="due_date" class="datetimepicker-input form-control due_date" />
+                                            </div>
+                                            <div class="mb-2">
+                                                <strong>Summary:</strong>
+                                                <input required="1" type="text" class="form-control" id="'summary" name="summary"/>
+                                            </div>
+                                            <div class="mb-2 request_text_editor" style="display:none;">
+                                                <div id="request-body-text-editor">
+                                                    <div class="editor-control">
+                                                        <button class="btn btn-success btn-save">Save</button>
+                                                        <button class="btn btn-danger btn-cancel pull-right">Cancel</button>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <div class="mb-2">
+                                                <textarea rows="6" cols="50" id="request-body-text-editor-box" name="request_body_text_editor_box"></textarea>
+                                            </div>
+
+
+                                            <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                                            <input type="hidden" id="portal_user_id" class="form-control" name="portal_user_id" t-att-value="request.env.user.id"/>
+                                            <input type="hidden" id="lead_id" class="form-control" name="lead_id" t-att-value="lead.id"/>
+
+
+
+                                            <footer class="modal-footer">
+                                                <button type="submit" class="btn btn-primary">Schedule</button>
+                                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Discard</button>
+                                            </footer>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="modal fade" id="LogNote" tabindex="-1" role="dialog" aria-labelledby="Log Note" aria-hidden="true">
+                            <div class="modal-dialog modal-dialog-centered" role="document">
+                                <div class="modal-content">
+                                    <div class="modal-header">
+                                        <h5 class="modal-title" id="exampleModalLongTitle">Add a Log Note</h5>
+                                        <button type="button" class="close" data-bs-dismiss="modal" aria-label="Close">
+                                            <span aria-hidden="true">&amp;times</span>
+                                        </button>
+                                    </div>
+                                    <div class="modal-body table_wrapper o_send_by_email" style="padding: 1.5rem;">
+                                        <form action="/crm/log/note" method="post" role="form" enctype="multipart/form-data">
+                                            <div class="mb-2 request_text_editor" style="display:none;">
+                                                <div id="request-body-text-editor">
+                                                    <div class="editor-control">
+                                                        <button class="btn btn-success btn-save">Save</button>
+                                                        <button class="btn btn-danger btn-cancel pull-right">Cancel</button>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <div class="mb-2">
+                                                <textarea rows="6" cols="50" id="request-body-text-editor-box" name="log_note_text_body"></textarea>
+                                            </div>
+
+
+                                            <div class="mb-2">
+                                                <strong>Users:</strong>
+                                                <select id="choices-multiple-remove-button" name="user_ids" placeholder="Select User" multiple="multiple">
+                                                    <t t-foreach="users" t-as="cus">
+                                                        <option t-att-value="cus.id">
+                                                            <t t-esc="cus.name"/>
+                                                        </option>
+                                                    </t>
+                                                </select>
+                                            </div>
+
+
+                                            <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                                            <input type="hidden" id="portal_user_id" class="form-control" name="portal_user_id" t-att-value="request.env.user.id"/>
+                                            <input type="hidden" id="lead_id" class="form-control" name="lead_id" t-att-value="lead.id"/>
+
+
+
+                                            <footer class="modal-footer">
+                                                <button type="submit" class="btn btn-primary">Log</button>
+                                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Discard</button>
+                                            </footer>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </xpath>
+    </template>
+
+    <template id="crm_leads_portal_content" name="Picking Portal Content">
+        <head>
+            <style>
+
+                #crumbs {
+                    text-align: center;
+                }
+
+                #crumbs ul {
+                    list-style: none;
+                    display: inline-table;
+                }
+
+                #crumbs ul li {
+                    display: inline;
+                }
+
+                #crumbs ul li a {
+                    display: block;
+                    float: left;
+                    height: 40px;
+                    background: #bfb9f5;
+                    text-align: center;
+                    padding: 5px 10px 0 20px;
+                    position: relative;
+                    margin: 0 10px 0 0;
+                    font-size: 20px;
+                    text-decoration: none;
+                    color: #fff;
+                }
+
+                #crumbs ul li a:after {
+                    content: "";
+                    border-top: 20px solid transparent;
+                    border-bottom: 20px solid transparent;
+                    border-left: 20px solid #bfb9f5;
+                    position: absolute;
+                    right: -20px;
+                    top: 0;
+                    z-index: 1;
+                }
+
+                #crumbs ul li a:before {
+                    content: "";
+                    border-top: 20px solid transparent;
+                    border-bottom: 20px solid transparent;
+                    border-left: 20px solid #d4f2ff;
+                    position: absolute;
+                    left: 0;
+                    top: 0;
+                }
+
+                #crumbs ul li:first-child a {
+                    border-top-left-radius: 10px;
+                    border-bottom-left-radius: 10px;
+                }
+
+                #crumbs ul li:first-child a:before {
+                    display: none;
+                }
+
+                #crumbs ul li:last-child a {
+                    padding-right: 80px;
+                    border-top-right-radius: 10px;
+                    border-bottom-right-radius: 10px;
+                }
+
+                #crumbs ul li:last-child a:after {
+                    display: none;
+                }
+
+                #crumbs ul li a:hover {
+                    background: #229b04;
+                }
+
+                #crumbs ul li a:hover:after {
+                    border-left-color: #229b04;
+                }
+
+
+                .ribbon-2 {
+                  --f: 2px; /* control the folded part*/
+                  --r: 15px; /* control the ribbon shape */
+                  --t: 10px; /* the top offset */
+
+                  position: absolute;
+                  inset: var(--t) calc(-1*var(--f)) auto auto;
+                  padding: 0 15px var(--f) calc(15px + var(--r));
+                  clip-path:
+                    polygon(0 0,100% 0,100% calc(100% - var(--f)),calc(100% - var(--f)) 100%,
+                      calc(100% - var(--f)) calc(100% - var(--f)),0 calc(100% - var(--f)),
+                      var(--r) calc(50% - var(--f)/2));
+                  background: #BD1550;
+                  box-shadow: 0 calc(-1*var(--f)) 0 inset #0005;
+                }
+
+
+
+            </style>
+            <script src="/portal_crm_to_quotation/static/src/js/jquery.min.js"></script>
+
+        </head>
+
+        <form t-att-data-token="request.csrf_token()" id="update_crm_portal_form" action="/update/portal/crm/record" method="post" role="form" enctype="multipart/form-data">
+            <input form="update_crm_portal_form" type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+            <input type="hidden" id="lead_id" name="lead_id" t-att-value="lead.id"/>
+        </form>
+        <div  id="introduction" t-attf-class="pb-2 pt-3 #{'card-header bg-white' if report_type == 'html' else ''}">
+
+
+
+            <div class="crm_stages_crumbs row" t-att-id="lead.id">
+                <div class="col-lg-4">
+                    <button t-if="lead.active" onclick="editDocument()" class="non-editable">Edit</button>
+                    <button t-if="lead.active" form="update_crm_portal_form" type="submit" class="editable">Save</button>
+                    <button t-if="lead.active" class="action_set_won btn btn-primary" t-att-id="lead.id">Won</button>
+                    <button t-if="lead.active" type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#ButtonLostModel">
+                         Lost
+                    </button>
+                    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#ButtonQuotationModel">
+                         New Quotation
+                    </button>
+
+                    <button t-if="not lead.active" class="action_set_restore btn btn-primary" t-att-id="lead.id">Restore</button>
+                </div>
+
+                <div class="col-lg-8" style="text-align-last: right;" t-if="not lead.active">
+                    <div class="ribbon-2" style="color:white;font-weight: bold;">Lost </div>
+                </div>
+                <div id="crumbs" class="col-lg-8" style="text-align-last: right;" t-if="lead.active">
+                    <ul class="ul-class">
+                        <t t-foreach="stages" t-as="stage">
+                            <li><a role="button" class="stage-click" t-attf-style="#{'background: #229b04;' if lead.stage_id.id == stage.id else ''}" t-att-id="stage.id" t-att-value="stage.id"><span t-esc="stage.name"/></a></li>
+                        </t>
+                    </ul>
+                </div>
+
+
+
+                    <div class="modal fade" id="ButtonLostModel" tabindex="-1" role="dialog" aria-labelledby="Button Lost Model" aria-hidden="true">
+                            <div class="modal-dialog modal-dialog-centered" role="document">
+                                <div class="modal-content">
+                                    <div class="modal-header">
+                                        <h5 class="modal-title" id="exampleModalLongTitle">Mark Lost</h5>
+                                        <button type="button" class="close" data-bs-dismiss="modal" aria-label="Close">
+                                            <span aria-hidden="true">&amp;times</span>
+                                        </button>
+                                    </div>
+                                    <div class="modal-body table_wrapper" style="padding: 1.5rem;">
+                                        <form action="/crm/button/lost" method="post" role="form" enctype="multipart/form-data">
+                                            <div class="mb-2">
+                                                <strong>Lost Reason:</strong>
+                                                <select id="lost_reason_id" name="lost_reason_id" class="form-select">
+                                                    <option value="">Lost Reasons...</option>
+                                                    <t t-foreach="lost_reasons" t-as="lost">
+                                                        <option t-att-value="lost.id">
+                                                            <t t-esc="lost.name"/>
+                                                        </option>
+                                                    </t>
+                                                </select>
+                                            </div>
+
+                                            <div class="mb-3">
+                                                <label class="col-form-label" for="activity_summary">Closing Note:</label>
+                                                <textarea rows="6" name="lost_feedback" id="lost_feedback" class="form-control"></textarea>
+                                            </div>
+
+
+                                            <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                                            <input type="hidden" id="portal_user_id" class="form-control" name="portal_user_id" t-att-value="request.env.user.id"/>
+                                            <input type="hidden" id="lead_id" class="form-control" name="lead_id" t-att-value="lead.id"/>
+
+
+
+                                            <footer class="modal-footer">
+                                                <button type="submit" class="btn btn-primary">Mark as Lost</button>
+                                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                                            </footer>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+
+
+                    <div class="modal fade" id="ButtonQuotationModel" tabindex="-1" role="dialog" aria-labelledby="Button Quotation Model" aria-hidden="true">
+                        <div class="modal-dialog modal-dialog-centered" role="document">
+                            <div class="modal-content">
+                                <div class="modal-header">
+                                    <h5 class="modal-title" id="exampleModalLongTitle">New Quotation</h5>
+                                    <button type="button" class="close" data-bs-dismiss="modal" aria-label="Close">
+                                        <span aria-hidden="true">&amp;times</span>
+                                    </button>
+                                </div>
+                                <div class="modal-body table_wrapper" style="padding: 1.5rem;">
+                                    <form action="/crm/button/create/quotation/with/create/customer" method="post" role="form" enctype="multipart/form-data">
+                                        <div class="mb-2">
+                                            <strong>Quotation Customer:</strong>
+                                            <br/>
+                                            <label>
+                                                <input type="checkbox" value="11" name="customer_check" onclick="onlyOne(this,value)"/>
+                                                Create a new Customer
+                                            </label>
+                                            <br/>
+                                            <label>
+                                                <input type="checkbox" value="22" name="customer_check" onclick="onlyOne(this,value)"/>
+                                                Link to an existing Customer
+                                            </label>
+                                        </div>
+
+                                        <div class="mb-2" name="link_existing_customer" style="display:none;">
+                                            <strong>Customer:</strong>
+                                            <select id="partner_id" name="partner_id" class="form-select">
+                                                <option value="">Customer...</option>
+                                                <t t-foreach="customers" t-as="c">
+                                                    <option t-att-value="c.id">
+                                                        <t t-esc="c.name" />
+                                                    </option>
+                                                </t>
+                                            </select>
+                                        </div>
+
+
+
+
+                                        <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                                        <input type="hidden" id="portal_user_id" class="form-control" name="portal_user_id" t-att-value="request.env.user.id"/>
+                                        <input type="hidden" id="lead_id" class="form-control" name="lead_id" t-att-value="lead.id"/>
+
+
+
+                                        <footer class="modal-footer">
+                                            <button type="submit" class="btn btn-primary">Confirm</button>
+                                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                                        </footer>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+
+
+            </div>
+
+
+        </div>
+        <!-- Intro -->
+
+        <div  id="introduction" t-attf-class="pb-2 pt-3 #{'card-header bg-white' if report_type == 'html' else ''}">
+            <div class="row">
+               <h2 class="my-0 col-8">
+                    <div t-out="lead.name" class="non-editable"/>
+                    <input form="update_crm_portal_form" type="text" id="'lead_name" name="lead_name" t-att-value="lead.name" class="editable"/>
+               </h2>
+                <div style="text-align-last: right;" class="col-4">
+                    <a t-attf-href="/crm/button/open/quotations/#{lead.id}?{{ keep_query() }}">
+                       <button class="btn oe_stat_button btn-outline-secondary flex-grow-1 flex-lg-grow-0" name="action_view_sale_quotation">
+                            <i class="o_button_icon fa fa-fw fa-pencil-square-o"></i>
+                            <div name="quotation_count" class="o_field_widget o_readonly_modifier o_field_statinfo">
+                                <span class="o_stat_info o_stat_value" t-esc="lead.quotation_count" />&amp;nbsp;<span class="o_stat_text">Quotations</span>
+                            </div>
+                        </button>
+                    </a>
+                </div>
+            </div>
+
+
+
+
+        </div>
+
+        <div  t-attf-class="#{'card-body' if report_type == 'html' else ''}">
+            <!-- Informations -->
+            <div id="informations">
+                <div class="row" id="scheduled_date">
+                    <div class="col-lg-3">
+                        <t>
+                            <strong class="d-block mb-1">Expected Revenue</strong>
+                        </t>
+                        <span t-field="lead.expected_revenue" class="non-editable"/>
+                        <input form="update_crm_portal_form" class="editable" style="width:110px;" min="0" step="any" type="number" id="expected_revenue" name="expected_revenue" t-att-value="lead.expected_revenue"/>
+                    </div>
+                    <div class="col-lg-6">
+                        <t>
+                            <strong class="d-block mb-1">Probability</strong>
+                        </t>
+                        AT
+                        <span t-field="lead.probability" class="non-editable"/>
+                        <input form="update_crm_portal_form" class="editable" style="width:110px;" min="0" step="any" type="number" id="probability" name="probability" t-att-value="lead.probability"/>%
+                    </div>
+                </div>
+                <br/>
+                <br/>
+
+                <div class="row" id="information">
+                    <div class="col-lg-6">
+                        <strong>
+                            <t>
+                                Customer:
+                            </t>
+                        </strong>
+                        <span t-field="lead.partner_id.name" class="non-editable"/>
+
+                        <select id="partner_id" name="partner_id" class="form-select editable">
+                            <option value="">Customer...</option>
+                            <t t-foreach="customers" t-as="c">
+                                <option t-att-value="c.id" t-att-selected="c.id == (lead.partner_id and lead.partner_id.id or -1)">
+                                    <t t-esc="c.name" />
+                                </option>
+                            </t>
+                        </select>
+
+                            <br/>
+                            <br/>
+                         <strong>
+                            <t>
+                                Email:
+                            </t>
+                        </strong>
+                        <span t-field="lead.email_from" class="non-editable"/>
+
+                        <input form="update_crm_portal_form" class="editable" type="text" id="'email_from" name="email_from" t-att-value="lead.email_from"/>
+
+                        <br/>
+                        <br/>
+
+                        <strong>
+                            <t>
+                                Phone
+                            </t>
+                        </strong>
+                        <span class="non-editable" t-field="lead.phone"/>
+
+                        <input form="update_crm_portal_form" class="editable" type="text" id="'phone" name="phone" t-att-value="lead.phone"/>
+
+                    </div>
+                    <div class="col-lg-6">
+                        <strong>
+                            <t>
+                                SalesPerson
+                            </t>
+                        </strong>
+                        <span class="non-editable" t-field="lead.user_id.name"/>
+
+                        <select id="partner_id" name="partner_id" class="form-select editable">
+                            <option value="">Customer...</option>
+                            <t t-foreach="customers" t-as="c">
+                                <option t-att-value="c.id" t-att-selected="c.id == (lead.partner_id and lead.partner_id.id or -1)">
+                                    <t t-esc="c.name" />
+                                </option>
+                            </t>
+                        </select>
+
+                        <br/>
+                        <br/>
+                        <strong>
+                            <t>
+                                Expected Closing
+                            </t>
+                        </strong>
+                        <span class="non-editable" t-field="lead.date_deadline"/>
+                        <div class="editable">
+                            <div class="input-group date" id="exp_closing_div">
+                            <t t-set='date_formatted'><t t-options='{"widget": "date"}' t-esc="lead.date_deadline"/></t>
+                            <input form="update_crm_portal_form" type="text" data-widget="datetime-picker" data-widget-type="date" id="date_deadline" name="date_deadline" t-att-value="date_formatted" class="datetimepicker-input form-control date_deadline" />
+                            <span class="input-group-text">
+                                <span class="fa fa-calendar" role="img" aria-label="Calendar"></span>
+                            </span>
+                        </div>
+                        </div>
+
+                        <br/>
+                        <br/>
+                        <strong>
+                            <t>
+                                Tags
+                            </t>
+                        </strong>
+                        <div t-if="lead.tag_ids" class="non-editable">
+                            <t t-foreach="lead.tag_ids" t-as="tag">
+                                <span class="badge text-bg-info">
+                                    <span t-field="tag.name"/>
+                                </span>
+                            </t>
+                        </div>
+
+                        <link rel="stylesheet" href="/portal_crm_to_quotation/static/src/js/choices.min.css"/>
+                        <script src="/portal_crm_to_quotation/static/src/js/choices.min.js"></script>
+                        <div class="row d-flex justify-content-center mt-100 editable">
+                            <div class="col-md-6 editable">
+                                <select form="update_crm_portal_form" id="choices-multiple-remove-button" name="tag_ids" placeholder="Select upto 5 tags" multiple="multiple">
+                                    <t t-foreach="lead.tag_ids" t-as="tag">
+                                        <option t-att-value="tag.id" t-att-selected="tag.id in lead.tag_ids.ids">
+                                            <t t-esc="tag.name"/>
+                                        </option>
+                                    </t>
+                                </select>
+                            </div>
+                        </div>
+
+
+
+                    </div>
+                </div>
+            </div>
+
+
+            <section id="note" class="mt-5">
+                <h3 class="">Note</h3>
+                <hr class="mt-0 mb-1"/>
+                <t>
+                    <em t-field="lead.description" class="non-editable"/>
+                    <textarea class="editable" rows="6" cols="50" type="text" id="description" name="description" placeholder="Add Your Notes Here ......"></textarea>
+                </t>
+            </section>
+        </div>
+
+        <script>
+            $(document).ready(function(){
+
+            var Editable = document.getElementsByClassName("editable");
+            for(var i=0; i&lt; Editable.length; i++){ Editable[i].style.display = "none"; }
+
+             var multipleCancelButton = new Choices('#choices-multiple-remove-button', {
+                removeItemButton: true,
+                maxItemCount:5,
+                searchResultLimit:5,
+                renderChoiceLimit:5
+              });
+
+         });
+
+            function editDocument() {
+                                var noEditable = document.getElementsByClassName("non-editable");
+                                for(var i=0; i&lt; noEditable.length; i++){ noEditable[i].style.display = "none"; }
+
+                                var Editable = document.getElementsByClassName("editable");
+                                for(var i=0; i&lt; Editable.length; i++){ Editable[i].style.display = "block"; }
+                    }
+
+
+            function onlyOne(checkbox,value) {
+                console.log(value);
+                var link_existing_customer = document.getElementsByName('link_existing_customer')
+                var checkboxes = document.getElementsByName('customer_check')
+                checkboxes.forEach((item) => {
+                    if (item !== checkbox) item.checked = false
+                })
+
+                if (value == "22") {
+                    for(var i=0; i&lt; link_existing_customer.length; i++){ link_existing_customer[i].style.display = "block"; }
+                }
+                if (value != "22") {
+                    for(var i=0; i&lt; link_existing_customer.length; i++){ link_existing_customer[i].style.display = "none"; }
+                }
+            }
+        </script>
+    </template>
+
+</odoo>
